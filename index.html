@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AI Assistant</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f7f7f5;
+      --sidebar: #ffffff;
+      --border: #e8e8e4;
+      --text: #1c1c1a;
+      --muted: #a0a09a;
+      --accent: #1c1c1a;
+      --accent-fg: #ffffff;
+      --user-bubble: #1c1c1a;
+      --bot-bubble: #ffffff;
+      --hover: #f2f2ef;
+      --active: #ededea;
+      --danger: #c0392b;
+      --warn: #b7770d;
+      --success: #1a6645;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Geist', sans-serif;
+      background: var(--bg);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      color: var(--text);
+    }
+
+    #auth-screen {
+      width: 400px;
+      background: var(--sidebar);
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 40px rgba(0,0,0,0.08);
+      padding: 40px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    #auth-screen.hidden { display: none; }
+
+    .auth-title { font-family: 'Instrument Serif', serif; font-size: 26px; color: var(--text); letter-spacing: -0.3px; }
+    .auth-subtitle { font-size: 13px; color: var(--muted); margin-top: 4px; font-weight: 300; }
+
+    .auth-tabs { display: flex; gap: 4px; background: var(--bg); border-radius: 8px; padding: 3px; }
+
+    .auth-tab {
+      flex: 1; padding: 8px; border: none; border-radius: 6px; cursor: pointer;
+      font-size: 13px; font-family: 'Geist', sans-serif; font-weight: 400;
+      background: none; color: var(--muted); transition: all 0.15s;
+    }
+
+    .auth-tab.active { background: var(--sidebar); color: var(--text); font-weight: 500; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+
+    .auth-form { display: flex; flex-direction: column; gap: 12px; }
+
+    .auth-input {
+      width: 100%; padding: 11px 14px; border: 1px solid var(--border); border-radius: 8px;
+      outline: none; font-size: 13.5px; font-family: 'Geist', sans-serif; color: var(--text);
+      background: var(--bg); transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .auth-input::placeholder { color: var(--muted); }
+    .auth-input:focus { border-color: #aaa; box-shadow: 0 0 0 3px rgba(0,0,0,0.05); background: white; }
+
+    .auth-btn {
+      width: 100%; padding: 11px; background: var(--accent); color: var(--accent-fg);
+      border: none; border-radius: 8px; cursor: pointer; font-size: 13.5px;
+      font-family: 'Geist', sans-serif; font-weight: 500; transition: opacity 0.15s; margin-top: 4px;
+    }
+
+    .auth-btn:hover { opacity: 0.85; }
+    .auth-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .auth-error { font-size: 12px; color: var(--danger); min-height: 16px; text-align: center; }
+
+    #app {
+      display: flex; width: 960px; height: 700px; border-radius: 16px; overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 40px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05);
+      background: var(--sidebar);
+    }
+
+    #app.hidden { display: none; }
+
+    #sidebar {
+      width: 240px; background: var(--sidebar); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; flex-shrink: 0;
+    }
+
+    #sidebar-header { padding: 20px 16px 12px; border-bottom: 1px solid var(--border); }
+    #sidebar-title { font-family: 'Instrument Serif', serif; font-size: 18px; color: var(--text); letter-spacing: -0.2px; }
+    #sidebar-subtitle { font-size: 11px; color: var(--muted); margin-top: 2px; font-weight: 300; letter-spacing: 0.3px; }
+
+    #sidebar-user { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+    #sidebar-email { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+
+    #logout-btn {
+      font-size: 11px; color: var(--muted); background: none; border: none; cursor: pointer;
+      padding: 4px 6px; border-radius: 5px; font-family: 'Geist', sans-serif; transition: all 0.12s; flex-shrink: 0;
+    }
+
+    #logout-btn:hover { background: var(--hover); color: var(--danger); }
+
+    #new-chat-btn {
+      margin: 12px 12px 8px; padding: 9px 14px; background: var(--accent); color: var(--accent-fg);
+      border: none; border-radius: 8px; cursor: pointer; font-size: 12.5px;
+      font-family: 'Geist', sans-serif; font-weight: 500; text-align: left;
+      transition: opacity 0.15s; letter-spacing: 0.1px; flex-shrink: 0;
+    }
+
+    #new-chat-btn:hover { opacity: 0.85; }
+
+    #selected-count { font-size: 11px; color: var(--muted); padding: 0 14px 4px; flex-shrink: 0; min-height: 18px; }
+
+    #action-bar { display: none; margin: 0 12px 8px; gap: 5px; flex-shrink: 0; }
+    #action-bar.visible { display: flex; }
+
+    .action-btn {
+      flex: 1; padding: 7px 4px; border: 1px solid var(--border); border-radius: 7px; cursor: pointer;
+      font-size: 10.5px; font-family: 'Geist', sans-serif; font-weight: 400; background: var(--bg);
+      color: var(--text); transition: background 0.15s; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+
+    .action-btn:hover { background: var(--hover); }
+    #btn-delete-sel { color: var(--danger); border-color: rgba(192,57,43,0.2); }
+    #btn-delete-sel:hover { background: rgba(192,57,43,0.06); }
+
+    #sidebar-sections { flex: 1; overflow-y: auto; padding: 4px 8px 10px; }
+    #sidebar-sections::-webkit-scrollbar { width: 3px; }
+    #sidebar-sections::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .section-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); padding: 10px 6px 5px; font-weight: 500; }
+
+    .chat-item {
+      padding: 8px 10px; border-radius: 7px; color: var(--muted); font-size: 12.5px;
+      cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.12s; font-weight: 400;
+    }
+
+    .chat-item:hover { background: var(--hover); color: var(--text); }
+    .chat-item.active { background: var(--active); color: var(--text); font-weight: 500; }
+    .chat-item.selected { background: var(--active); color: var(--text); }
+
+    .chat-checkbox {
+      width: 15px; height: 15px; border-radius: 3px; border: 1.5px solid var(--border);
+      flex-shrink: 0; display: none; align-items: center; justify-content: center; font-size: 9px;
+    }
+
+    .select-mode .chat-checkbox { display: flex; }
+    .chat-item.selected .chat-checkbox { background: var(--accent); border-color: var(--accent); color: white; }
+    .chat-item.selected .chat-checkbox::after { content: '✓'; }
+    .chat-title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    #context-menu {
+      position: fixed; background: white; border: 1px solid var(--border); border-radius: 9px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.1); padding: 4px; z-index: 1000; display: none; min-width: 150px;
+    }
+
+    #context-menu button {
+      display: block; width: 100%; padding: 8px 12px; background: none; border: none;
+      text-align: left; cursor: pointer; font-size: 12.5px; font-family: 'Geist', sans-serif;
+      border-radius: 6px; color: var(--text); transition: background 0.12s; font-weight: 400;
+    }
+
+    #context-menu button:hover { background: var(--hover); }
+    .ctx-delete { color: var(--danger) !important; }
+    .ctx-delete:hover { background: rgba(192,57,43,0.06) !important; }
+
+    #chat-container { flex: 1; background: var(--bg); display: flex; flex-direction: column; min-width: 0; }
+
+    #chat-header {
+      padding: 14px 22px; border-bottom: 1px solid var(--border); display: flex;
+      align-items: center; gap: 11px; background: var(--sidebar); flex-shrink: 0;
+    }
+
+    #chat-header-avatar {
+      width: 32px; height: 32px; border-radius: 8px; background: var(--accent);
+      display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; color: white;
+    }
+
+    #chat-header-name { font-family: 'Instrument Serif', serif; font-size: 16px; color: var(--text); line-height: 1; }
+    #chat-header-status { font-size: 10.5px; color: var(--success); margin-top: 3px; letter-spacing: 0.2px; }
+
+    #chat-messages { flex: 1; overflow-y: auto; padding: 22px 24px; display: flex; flex-direction: column; gap: 16px; }
+    #chat-messages::-webkit-scrollbar { width: 4px; }
+    #chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .message-row { display: flex; align-items: flex-end; gap: 9px; animation: fadeUp 0.2s ease forwards; }
+    .message-row.user { flex-direction: row-reverse; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .avatar {
+      width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; font-size: 12px; margin-bottom: 16px; font-weight: 500;
+    }
+
+    .bot-avatar { background: var(--accent); color: white; }
+    .user-avatar { background: var(--active); color: var(--text); border: 1px solid var(--border); }
+
+    .message-wrap { display: flex; flex-direction: column; gap: 3px; max-width: 65%; }
+    .message-row.user .message-wrap { align-items: flex-end; }
+
+    .message { padding: 10px 14px; font-size: 13.5px; line-height: 1.65; font-weight: 400; letter-spacing: 0.05px; word-break: break-word; }
+
+    .bot-bubble { background: var(--bot-bubble); color: var(--text); border-radius: 12px 12px 12px 3px; border: 1px solid var(--border); }
+    .user-bubble { background: var(--user-bubble); color: white; border-radius: 12px 12px 3px 12px; }
+
+    .timestamp { font-size: 10px; color: var(--muted); padding: 0 3px; }
+
+    .typing-bubble {
+      background: var(--bot-bubble); border: 1px solid var(--border);
+      border-radius: 12px 12px 12px 3px; padding: 12px 16px; display: flex; gap: 4px; align-items: center;
+    }
+
+    .typing-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: bounce 1.2s infinite ease-in-out; }
+    .typing-dot:nth-child(2) { animation-delay: 0.16s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.32s; }
+
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+      30% { transform: translateY(-5px); opacity: 1; }
+    }
+
+    #empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); }
+    #empty-icon { font-size: 32px; opacity: 0.3; }
+    #empty-state p { font-size: 13px; font-weight: 300; }
+
+    #chat-input {
+      display: flex; padding: 14px 20px; border-top: 1px solid var(--border);
+      gap: 9px; align-items: center; background: var(--sidebar); flex-shrink: 0;
+    }
+
+    #message-input {
+      flex: 1; padding: 11px 16px; border: 1px solid var(--border); border-radius: 8px; outline: none;
+      font-size: 13.5px; font-family: 'Geist', sans-serif; color: var(--text); background: var(--bg);
+      transition: border-color 0.15s, box-shadow 0.15s; font-weight: 400;
+    }
+
+    #message-input::placeholder { color: var(--muted); }
+    #message-input:focus { border-color: #aaa; box-shadow: 0 0 0 3px rgba(0,0,0,0.05); background: white; }
+
+    #send-btn {
+      width: 40px; height: 40px; border-radius: 8px; background: var(--accent); color: white;
+      border: none; cursor: pointer; font-size: 16px; display: flex; align-items: center;
+      justify-content: center; transition: opacity 0.15s; flex-shrink: 0;
+    }
+
+    #send-btn:hover { opacity: 0.85; }
+    #send-btn:active { opacity: 0.7; }
+
+    @media print {
+      body { background: white; }
+      #app { box-shadow: none; width: 100%; height: auto; border-radius: 0; border: none; }
+      #sidebar { display: none; }
+      #chat-container { width: 100%; background: white; }
+      #chat-input { display: none; }
+      #chat-messages { overflow: visible; height: auto; }
+      #context-menu, #action-bar { display: none !important; }
+      .message-row { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Auth Screen -->
+<div id="auth-screen">
+  <div>
+    <div class="auth-title">Assistant</div>
+    <div class="auth-subtitle">Sign in to continue</div>
+  </div>
+  <div class="auth-tabs">
+    <button class="auth-tab active" onclick="switchTab('login')">Sign in</button>
+    <button class="auth-tab" onclick="switchTab('signup')">Create account</button>
+  </div>
+  <div class="auth-form">
+    <input class="auth-input" id="auth-email" type="email" placeholder="Email" />
+    <input class="auth-input" id="auth-password" type="password" placeholder="Password" />
+    <div class="auth-error" id="auth-error"></div>
+    <button class="auth-btn" id="auth-submit" onclick="submitAuth()">Sign in</button>
+  </div>
+</div>
+
+<!-- Main App -->
+<div id="app" class="hidden">
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <div id="sidebar-title">Assistant</div>
+      <div id="sidebar-subtitle">AI · Conversations</div>
+    </div>
+    <div id="sidebar-user">
+      <div id="sidebar-email"></div>
+      <button id="logout-btn" onclick="logout()">Sign out</button>
+    </div>
+    <button id="new-chat-btn" onclick="startNewChat()">+ New conversation</button>
+    <div id="selected-count"></div>
+    <div id="action-bar">
+      <button class="action-btn" id="btn-delete-sel" onclick="deleteSelected()">🗑 Delete</button>
+      <button class="action-btn" id="btn-archive-sel" onclick="archiveSelected()">Archive</button>
+      <button class="action-btn" id="btn-export-sel" onclick="exportSelected()">Export</button>
+      <button class="action-btn" id="btn-cancel-sel" onclick="cancelSelect()">Cancel</button>
+    </div>
+    <div id="sidebar-sections"></div>
+  </div>
+
+  <div id="chat-container">
+    <div id="chat-header">
+      <div id="chat-header-avatar">✦</div>
+      <div>
+        <div id="chat-header-name">AI Assistant</div>
+        <div id="chat-header-status">● online</div>
+      </div>
+    </div>
+    <div id="chat-messages">
+      <div id="empty-state">
+        <div id="empty-icon">✦</div>
+        <p>Start a new conversation</p>
+      </div>
+    </div>
+    <div id="chat-input">
+      <input type="text" id="message-input" placeholder="Type a message…" />
+      <button id="send-btn" onclick="sendMessage()">↑</button>
+    </div>
+  </div>
+</div>
+
+<div id="context-menu">
+  <button class="ctx-select" onclick="enterSelectMode(context_menu_chat_id)">Select</button>
+  <button class="ctx-archive" onclick="archiveOne(context_menu_chat_id)">Archive</button>
+  <button class="ctx-delete" onclick="deleteOne(context_menu_chat_id)">Delete</button>
+</div>
+
+<script>
+  // ── State ─────────────────────────────────────────────
+  let token            = localStorage.getItem("token");
+  let user_id          = localStorage.getItem("user_id");
+  let email            = localStorage.getItem("email");
+  let current_tab      = "login";
+  let current_chat_id  = null;
+  let context_menu_chat_id = null;
+  let select_mode      = false;
+  let selected_ids     = new Set();
+
+  // in-memory chat list — loaded from backend on login
+  let chat_list    = [];  // [{ chat_id, title, is_archived }]
+
+  // ── On load ───────────────────────────────────────────
+  if (token && user_id) showApp();
+
+  // ── Auth ──────────────────────────────────────────────
+  function switchTab(tab) {
+    current_tab = tab;
+    document.querySelectorAll(".auth-tab").forEach((t, i) => {
+      t.classList.toggle("active", (i === 0 && tab === "login") || (i === 1 && tab === "signup"));
+    });
+    document.getElementById("auth-submit").textContent = tab === "login" ? "Sign in" : "Create account";
+    document.getElementById("auth-error").textContent = "";
+  }
+
+  async function submitAuth() {
+    const emailVal    = document.getElementById("auth-email").value.trim();
+    const passwordVal = document.getElementById("auth-password").value;
+    const errorEl     = document.getElementById("auth-error");
+    const btn         = document.getElementById("auth-submit");
+
+    if (!emailVal || !passwordVal) { errorEl.textContent = "Please fill in all fields"; return; }
+
+    btn.disabled = true;
+    btn.textContent = "Please wait…";
+    errorEl.textContent = "";
+
+    const endpoint = current_tab === "login"
+      ? "http://localhost:8001/reasoners/login"
+      : "http://localhost:8001/reasoners/signup";
+
+    try {
+      const res  = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: emailVal, password: passwordVal })
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        localStorage.setItem("token",   data.token);
+        localStorage.setItem("user_id", data.user_id);
+        localStorage.setItem("email",   data.email);
+        token   = data.token;
+        user_id = data.user_id;
+        email   = data.email;
+        showApp();
+      } else {
+        errorEl.textContent = data.error || "Something went wrong";
+      }
+    } catch (e) {
+      errorEl.textContent = "Could not reach the server";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = current_tab === "login" ? "Sign in" : "Create account";
+    }
+  }
+
+  document.getElementById("auth-email").addEventListener("keydown",    e => { if (e.key === "Enter") submitAuth(); });
+  document.getElementById("auth-password").addEventListener("keydown", e => { if (e.key === "Enter") submitAuth(); });
+
+  async function showApp() {
+    document.getElementById("auth-screen").classList.add("hidden");
+    document.getElementById("app").classList.remove("hidden");
+    document.getElementById("sidebar-email").textContent = localStorage.getItem("email") || "";
+    await loadChatsFromBackend();
+  }
+
+  function logout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user_id");
+    localStorage.removeItem("email");
+    token = null; user_id = null; email = null;
+    chat_list = [];
+    current_chat_id = null;
+    document.getElementById("app").classList.add("hidden");
+    document.getElementById("auth-screen").classList.remove("hidden");
+    document.getElementById("auth-email").value = "";
+    document.getElementById("auth-password").value = "";
+    document.getElementById("auth-error").textContent = "";
+  }
+
+  // ── Chat list — from backend ──────────────────────────
+  async function loadChatsFromBackend() {
+    try {
+      const res  = await fetch("http://localhost:8001/reasoners/get_chats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token })
+      });
+      const data = await res.json();
+      chat_list = data.chats || [];
+    } catch (e) {
+      console.error("Could not load chats", e);
+      chat_list = [];
+    }
+    renderSidebar();
+  }
+
+  function getTitle(chat_id) {
+    const chat = chat_list.find(c => c.chat_id === chat_id);
+    return chat ? chat.title : "New conversation";
+  }
+
+  async function saveToBackend(chat_id, title) {
+    try {
+      await fetch("http://localhost:8001/reasoners/save_chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, chat_id, title })
+      });
+    } catch (e) { console.error(e); }
+  }
+
+  // ── Sidebar ───────────────────────────────────────────
+  function renderSidebar() {
+    const active   = chat_list.filter(c => !c.is_archived);
+    const archived = chat_list.filter(c => c.is_archived);
+    const container = document.getElementById("sidebar-sections");
+    container.innerHTML = "";
+
+    function makeItem(chat) {
+      const div = document.createElement("div");
+      div.className = "chat-item" +
+        (chat.chat_id === current_chat_id ? " active" : "") +
+        (selected_ids.has(chat.chat_id) ? " selected" : "");
+      if (select_mode) div.classList.add("select-mode");
+
+      const cb = document.createElement("div");
+      cb.className = "chat-checkbox";
+      div.appendChild(cb);
+
+      const title = document.createElement("div");
+      title.className = "chat-title";
+      title.textContent = chat.title;
+      div.appendChild(title);
+
+      div.onclick = () => select_mode ? toggleSelect(chat.chat_id) : loadChat(chat.chat_id);
+      div.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        context_menu_chat_id = chat.chat_id;
+        showContextMenu(e.clientX, e.clientY);
+      });
+      return div;
+    }
+
+    if (active.length > 0) {
+      const label = document.createElement("div");
+      label.className = "section-label";
+      label.textContent = "Recent";
+      container.appendChild(label);
+      [...active].reverse().forEach(c => container.appendChild(makeItem(c)));
+    }
+
+    if (archived.length > 0) {
+      const label = document.createElement("div");
+      label.className = "section-label";
+      label.textContent = "Archived";
+      container.appendChild(label);
+      [...archived].reverse().forEach(c => container.appendChild(makeItem(c)));
+    }
+
+    const countEl   = document.getElementById("selected-count");
+    const actionBar = document.getElementById("action-bar");
+    if (select_mode && selected_ids.size > 0) {
+      countEl.textContent = `${selected_ids.size} selected`;
+      actionBar.classList.add("visible");
+    } else {
+      countEl.textContent = "";
+      actionBar.classList.remove("visible");
+    }
+  }
+
+  // ── Select mode ───────────────────────────────────────
+  function enterSelectMode(chat_id) {
+    hideContextMenu();
+    select_mode  = true;
+    selected_ids = new Set([chat_id]);
+    renderSidebar();
+  }
+
+  function toggleSelect(chat_id) {
+    selected_ids.has(chat_id) ? selected_ids.delete(chat_id) : selected_ids.add(chat_id);
+    if (selected_ids.size === 0) cancelSelect();
+    else renderSidebar();
+  }
+
+  function cancelSelect() {
+    select_mode  = false;
+    selected_ids = new Set();
+    renderSidebar();
+  }
+
+  // ── Delete ────────────────────────────────────────────
+  async function deleteOne(chat_id) {
+    hideContextMenu();
+    await deleteFromBackend(chat_id);
+    chat_list = chat_list.filter(c => c.chat_id !== chat_id);
+    if (chat_id === current_chat_id) clearChatArea();
+    renderSidebar();
+  }
+
+  async function deleteSelected() {
+    for (const id of selected_ids) {
+      await deleteFromBackend(id);
+      chat_list = chat_list.filter(c => c.chat_id !== id);
+      if (id === current_chat_id) clearChatArea();
+    }
+    cancelSelect();
+  }
+
+  async function deleteFromBackend(chat_id) {
+    try {
+      // delete messages from app.memory
+      await fetch("http://localhost:8001/reasoners/delete_history", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id, chat_id, token })
+      });
+      // delete chat record from postgres
+      await fetch("http://localhost:8001/reasoners/delete_chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, chat_id })
+      });
+    } catch (e) { console.error(e); }
+  }
+
+  // ── Archive ───────────────────────────────────────────
+  async function archiveOne(chat_id) {
+    hideContextMenu();
+    await archiveInBackend(chat_id);
+    const chat = chat_list.find(c => c.chat_id === chat_id);
+    if (chat) chat.is_archived = true;
+    if (chat_id === current_chat_id) clearChatArea();
+    renderSidebar();
+  }
+
+  async function archiveSelected() {
+    for (const id of selected_ids) {
+      await archiveInBackend(id);
+      const chat = chat_list.find(c => c.chat_id === id);
+      if (chat) chat.is_archived = true;
+      if (id === current_chat_id) clearChatArea();
+    }
+    cancelSelect();
+  }
+
+  async function archiveInBackend(chat_id) {
+    try {
+      await fetch("http://localhost:8001/reasoners/archive_chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, chat_id })
+      });
+    } catch (e) { console.error(e); }
+  }
+
+  // ── Export ────────────────────────────────────────────
+  async function exportSelected() {
+    const allMessages = [];
+    for (const id of selected_ids) {
+      try {
+        const res  = await fetch("http://localhost:8001/reasoners/get_history", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id, chat_id: id, token })
+        });
+        const data = await res.json();
+        allMessages.push({ title: getTitle(id), history: data.history || [] });
+      } catch (e) { console.error(e); }
+    }
+
+    const win = window.open('', '_blank');
+    win.document.write(`<html><head><title>Assistant — Export</title>
+    <style>
+      body { font-family: Georgia, serif; max-width: 680px; margin: 48px auto; color: #1c1c1a; }
+      h1 { font-size: 24px; margin-bottom: 4px; }
+      .meta { font-size: 11px; color: #888; margin-bottom: 36px; }
+      .chat-section { margin-bottom: 40px; }
+      .chat-title { font-size: 16px; font-weight: bold; border-bottom: 1px solid #e8e8e4; padding-bottom: 8px; margin-bottom: 16px; }
+      .msg { margin-bottom: 14px; }
+      .role { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #999; margin-bottom: 4px; }
+      .user .role { color: #1c1c1a; }
+      .content { font-size: 14px; line-height: 1.7; }
+    </style></head><body>
+    <h1>Assistant</h1>
+    <div class="meta">Exported ${new Date().toLocaleString()}</div>`);
+
+    allMessages.forEach(chat => {
+      win.document.write(`<div class="chat-section"><div class="chat-title">${chat.title}</div>`);
+      chat.history.forEach(msg => {
+        win.document.write(`<div class="msg ${msg.role}">
+          <div class="role">${msg.role === 'user' ? 'You' : 'Assistant'}</div>
+          <div class="content">${msg.content.replace(/</g, '&lt;')}</div>
+        </div>`);
+      });
+      win.document.write(`</div>`);
+    });
+
+    win.document.write('</body></html>');
+    win.document.close();
+    setTimeout(() => win.print(), 400);
+    cancelSelect();
+  }
+
+  // ── Context Menu ──────────────────────────────────────
+  function showContextMenu(x, y) {
+    const menu = document.getElementById("context-menu");
+    menu.style.display = "block";
+    menu.style.left    = x + "px";
+    menu.style.top     = y + "px";
+  }
+
+  function hideContextMenu() {
+    document.getElementById("context-menu").style.display = "none";
+    context_menu_chat_id = null;
+  }
+
+  document.addEventListener("click", hideContextMenu);
+  document.addEventListener("contextmenu", e => {
+    if (!e.target.closest(".chat-item")) hideContextMenu();
+  });
+
+  // ── New Chat ──────────────────────────────────────────
+  async function startNewChat() {
+    const chat_id = "chat_" + Math.random().toString(36).substr(2, 9);
+    const title   = "New conversation";
+
+    // save to backend immediately
+    await saveToBackend(chat_id, title);
+
+    // add to local list
+    chat_list.push({ chat_id, title, is_archived: false });
+    current_chat_id = chat_id;
+    clearChatArea(false);
+    renderSidebar();
+    document.getElementById("message-input").focus();
+  }
+
+  // ── Load Chat ─────────────────────────────────────────
+  async function loadChat(chat_id) {
+    current_chat_id = chat_id;
+    clearChatArea(false);
+    renderSidebar();
+    try {
+      const res  = await fetch("http://localhost:8001/reasoners/get_history", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id, chat_id, token })
+      });
+      const data = await res.json();
+      if (data.history && data.history.length > 0) {
+        data.history.forEach(msg => addMessage(msg.content, msg.role === "user" ? "user" : "bot"));
+      }
+    } catch (e) { console.error(e); }
+  }
+
+  // ── Clear chat area ───────────────────────────────────
+  function clearChatArea(resetId = true) {
+    if (resetId) current_chat_id = null;
+    document.getElementById("chat-messages").innerHTML = `
+      <div id="empty-state">
+        <div id="empty-icon">✦</div>
+        <p>Start a new conversation</p>
+      </div>`;
+  }
+
+  // ── Messages ──────────────────────────────────────────
+  function getTime() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function addMessage(text, sender, time) {
+    const empty = document.getElementById("empty-state");
+    if (empty) empty.remove();
+
+    const row = document.createElement("div");
+    row.className = "message-row " + sender;
+
+    const avatar = document.createElement("div");
+    avatar.className = "avatar " + (sender === "bot" ? "bot-avatar" : "user-avatar");
+    avatar.textContent = sender === "bot" ? "✦" : "U";
+
+    const wrap = document.createElement("div");
+    wrap.className = "message-wrap";
+
+    const bubble = document.createElement("div");
+    bubble.className = "message " + (sender === "bot" ? "bot-bubble" : "user-bubble");
+    bubble.textContent = text;
+
+    const ts = document.createElement("div");
+    ts.className = "timestamp";
+    ts.textContent = time || getTime();
+
+    wrap.appendChild(bubble);
+    wrap.appendChild(ts);
+
+    if (sender === "bot") { row.appendChild(avatar); row.appendChild(wrap); }
+    else { row.appendChild(wrap); row.appendChild(avatar); }
+
+    document.getElementById("chat-messages").appendChild(row);
+    document.getElementById("chat-messages").scrollTop = 99999;
+  }
+
+  function showTyping() {
+    const empty = document.getElementById("empty-state");
+    if (empty) empty.remove();
+    const row = document.createElement("div");
+    row.className = "message-row bot";
+    row.id = "typing-row";
+    const avatar = document.createElement("div");
+    avatar.className = "avatar bot-avatar";
+    avatar.textContent = "✦";
+    const bubble = document.createElement("div");
+    bubble.className = "typing-bubble";
+    bubble.innerHTML = `<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>`;
+    row.appendChild(avatar);
+    row.appendChild(bubble);
+    document.getElementById("chat-messages").appendChild(row);
+    document.getElementById("chat-messages").scrollTop = 99999;
+  }
+
+  function removeTyping() {
+    const el = document.getElementById("typing-row");
+    if (el) el.remove();
+  }
+
+  // ── Send Message ──────────────────────────────────────
+  async function sendMessage() {
+    if (!current_chat_id) await startNewChat();
+    const message = document.getElementById("message-input").value.trim();
+    if (!message) return;
+    document.getElementById("message-input").value = "";
+    addMessage(message, "user", getTime());
+    showTyping();
+
+    // update title from first message
+    const chat = chat_list.find(c => c.chat_id === current_chat_id);
+    if (chat && chat.title === "New conversation") {
+      const newTitle = message.length > 30 ? message.substr(0, 30) + "…" : message;
+      chat.title = newTitle;
+      await saveToBackend(current_chat_id, newTitle);
+      renderSidebar();
+    }
+
+    try {
+      const res  = await fetch("http://localhost:8001/reasoners/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, user_id, chat_id: current_chat_id, token })
+      });
+      const data = await res.json();
+      removeTyping();
+      addMessage(data.reply, "bot", getTime());
+    } catch (err) {
+      removeTyping();
+      addMessage("Could not reach the server.", "bot", getTime());
+    }
+  }
+
+  document.getElementById("message-input").addEventListener("keydown", e => {
+    if (e.key === "Enter") sendMessage();
+  });
+</script>
+</body>
+</html>

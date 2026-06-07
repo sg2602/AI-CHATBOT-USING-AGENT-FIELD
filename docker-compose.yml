@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg15
+    environment:
+      POSTGRES_DB: agentfield
+      POSTGRES_USER: agentfield
+      POSTGRES_PASSWORD: password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentfield"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  af-server:
+    image: agentfield/control-plane:latest
+    ports:
+      - "8080:8080"
+    environment:
+      AGENTFIELD_POSTGRES_URL: postgres://agentfield:password@postgres:5432/agentfield
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  agent:
+    image: python:3.11
+    working_dir: /app
+    volumes:
+      - ./:/app
+    ports:
+      - "8001:8001"
+    command: bash -c "pip install agentfield openai bcrypt pyjwt asyncpg && python app.py"
+    environment:
+      AGENTFIELD_SERVER: http://af-server:8080
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_BASE_URL: https://api.groq.com/openai/v1
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      - af-server
+
+  frontend:
+    image: nginx:alpine
+    ports:
+      - "3000:80"
+    volumes:
+      - ./index.html:/usr/share/nginx/html/index.html:ro
+    depends_on:
+      - agent
